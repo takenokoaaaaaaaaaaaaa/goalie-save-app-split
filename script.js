@@ -1,31 +1,38 @@
 "use strict";
 /* ================= データ ================= */
 const STORAGE_KEY = "goalie-shots-v1";
-const SITUATIONS = ["セット","速攻","マン少","クリース際","リバウンド","その他"];
+const SITUATIONS = ["セット","速攻","マンダウン","クリース際","まくり","その他"];
 let shots = load();
 let form = { result:null, pos:null, course:null, situation:null };
 let editingId = null;
 let heatMode = "pct";
 
 function load(){
-  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
-  catch(e){ return []; }
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    // 旧タグ名を移行（マン少→マンダウン、リバウンド→その他）
+    data.forEach(s=>{
+      if (s.situation === "マン少") s.situation = "マンダウン";
+      if (s.situation === "リバウンド") s.situation = "その他";
+    });
+    return data;
+  } catch(e){ return []; }
 }
 function persist(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(shots)); }
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
 /* ================= 図の描画 ================= */
-// フィールド図: viewBox 0 0 100 72、ゴールは下中央 (50,64)
+// フィールド図: viewBox 0 0 100 80、ゴールは下寄り (50,58)、下側がゴール裏（裏）
 function fieldSVG(marker){
   let dots = "";
-  if (marker) dots = `<circle cx="${marker.x*100}" cy="${marker.y*72}" r="2.6" fill="#ffc94d" stroke="#111" stroke-width="0.7"/>`;
-  return `<svg viewBox="0 0 100 72" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="100" height="72" fill="#1e4630"/>
-    <rect x="14" y="6" width="72" height="60" fill="none" stroke="#cfe8d4" stroke-width="0.7" opacity="0.8"/>
-    <line x1="14" y1="30" x2="86" y2="30" stroke="#cfe8d4" stroke-width="0.5" opacity="0.55"/>
-    <circle cx="50" cy="64" r="9" fill="none" stroke="#ffffff" stroke-width="0.8"/>
-    <rect x="46.5" y="62.2" width="7" height="3.6" fill="none" stroke="#ff5a5a" stroke-width="1"/>
-    <text x="50" y="71" text-anchor="middle" font-size="3.4" fill="#cfe8d4">ゴール</text>
+  if (marker) dots = `<circle cx="${marker.x*100}" cy="${marker.y*80}" r="2.6" fill="#ffc94d" stroke="#111" stroke-width="0.7"/>`;
+  return `<svg viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="100" height="80" fill="#1e4630"/>
+    <rect x="14" y="4" width="72" height="72" fill="none" stroke="#cfe8d4" stroke-width="0.7" opacity="0.8"/>
+    <line x1="14" y1="26" x2="86" y2="26" stroke="#cfe8d4" stroke-width="0.5" opacity="0.55"/>
+    <circle cx="50" cy="58" r="9" fill="none" stroke="#ffffff" stroke-width="0.8"/>
+    <rect x="46.5" y="56.2" width="7" height="3.6" fill="none" stroke="#ff5a5a" stroke-width="1"/>
+    <text x="50" y="71" text-anchor="middle" font-size="3.6" fill="#cfe8d4">裏</text>
     ${dots}
   </svg>`;
 }
@@ -52,13 +59,14 @@ function goalSVG(marker){
 function posMapSVG(){
   let dots = shots.map(s=>{
     const c = s.result==="save" ? "#37d67a" : "#ff5a5a";
-    return `<circle cx="${s.pos.x*100}" cy="${s.pos.y*72}" r="1.9" fill="${c}" fill-opacity="0.85" stroke="#0d1512" stroke-width="0.4"/>`;
+    return `<circle cx="${s.pos.x*100}" cy="${s.pos.y*80}" r="1.9" fill="${c}" fill-opacity="0.85" stroke="#0d1512" stroke-width="0.4"/>`;
   }).join("");
-  return `<svg viewBox="0 0 100 72" xmlns="http://www.w3.org/2000/svg">
-    <rect x="0" y="0" width="100" height="72" fill="#1e4630"/>
-    <rect x="14" y="6" width="72" height="60" fill="none" stroke="#cfe8d4" stroke-width="0.7" opacity="0.8"/>
-    <circle cx="50" cy="64" r="9" fill="none" stroke="#ffffff" stroke-width="0.8"/>
-    <rect x="46.5" y="62.2" width="7" height="3.6" fill="none" stroke="#ff5a5a" stroke-width="1"/>
+  return `<svg viewBox="0 0 100 80" xmlns="http://www.w3.org/2000/svg">
+    <rect x="0" y="0" width="100" height="80" fill="#1e4630"/>
+    <rect x="14" y="4" width="72" height="72" fill="none" stroke="#cfe8d4" stroke-width="0.7" opacity="0.8"/>
+    <circle cx="50" cy="58" r="9" fill="none" stroke="#ffffff" stroke-width="0.8"/>
+    <rect x="46.5" y="56.2" width="7" height="3.6" fill="none" stroke="#ff5a5a" stroke-width="1"/>
+    <text x="50" y="71" text-anchor="middle" font-size="3.6" fill="#cfe8d4">裏</text>
     ${dots}
   </svg>`;
 }
@@ -70,8 +78,10 @@ function courseName(c){
   return (row==="中" && col==="中") ? "真ん中" : row+col;
 }
 function zoneName(p){
-  // ゴール (0.5, 64/72) からの距離で近・中・遠、左右で分ける
-  const dx = p.x - 0.5, dy = (64/72) - p.y;
+  // ゴールより下（裏側）は「裏」
+  if (p.y > 58/80 + 0.06) return "裏";
+  // ゴール (0.5, 58/80) からの距離で近・中・遠、左右で分ける
+  const dx = p.x - 0.5, dy = (58/80) - p.y;
   const d = Math.sqrt(dx*dx + dy*dy);
   const dist = d < 0.16 ? "近距離" : (d < 0.34 ? "中距離" : "遠距離");
   const side = p.x < 0.38 ? "左" : (p.x > 0.62 ? "右" : "正面");
@@ -214,7 +224,7 @@ function renderAnalysis(){
     breakdownTable(s=>s.situation, SITUATIONS);
   document.getElementById("zoneTable").innerHTML =
     breakdownTable(s=>zoneName(s.pos),
-      ["近距離・左","近距離・正面","近距離・右","中距離・左","中距離・正面","中距離・右","遠距離・左","遠距離・正面","遠距離・右"]);
+      ["近距離・左","近距離・正面","近距離・右","中距離・左","中距離・正面","中距離・右","遠距離・左","遠距離・正面","遠距離・右","裏"]);
 
   // 試合ごとの推移（日付＋試合名）
   const byMatch = {};
