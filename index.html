@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ゴーリーセーブ記録 | ラクロス失点・セーブ可視化</title>
+<meta name="description" content="ラクロスのゴーリー向け。シュート位置・コース・状況をタップで記録して、セーブ率と弱点を可視化する無料ウェブアプリ。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>鉄壁</h1>
+  <p>ゴーリーのための記録</p>
+</header>
+
+<nav>
+  <button id="tab-record" class="active" onclick="showTab('record')">記録</button>
+  <button id="tab-analysis" onclick="showTab('analysis')">分析</button>
+  <button id="tab-history" onclick="showTab('history')">履歴</button>
+</nav>
+
+<main>
+<!-- ============ 記録 ============ -->
+<section id="sec-record" class="active">
+  <div class="card">
+    <div class="row">
+      <div><label>日付</label><input type="date" id="dateInput"></div>
+      <div><label>試合・練習名</label><input type="text" id="matchInput" placeholder="例: vs ○○大学"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>① 結果</h2>
+    <div class="result-toggle">
+      <button id="btnSave" onclick="setResult('save')">セーブ</button>
+      <button id="btnGoal" onclick="setResult('goal')">失点</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② シュート位置</h2>
+    <div class="diagram" id="fieldDiagram"></div>
+    <div class="hint">フィールド図をタップ（下が自ゴール）。<span id="posLabel"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>③ コース</h2>
+    <div class="diagram" id="goalDiagram"></div>
+    <div class="hint">ゴール正面図をタップ（ゴーリー視点の左右）。<span id="courseLabel"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>④ 状況</h2>
+    <div class="chips" id="situationChips"></div>
+  </div>
+
+  <button id="saveBtn" onclick="saveShot()" disabled>記録する</button>
+  <div class="hint" id="editHint" style="text-align:center; margin-top:8px;"></div>
+</section>
+
+<!-- ============ 分析 ============ -->
+<section id="sec-analysis">
+  <div class="card">
+    <h2>通算</h2>
+    <div class="stats">
+      <div><div class="num" id="stShots">0</div><div class="lab">被シュート</div></div>
+      <div><div class="num" id="stSaves">0</div><div class="lab">セーブ</div></div>
+      <div><div class="num" id="stGoals">0</div><div class="lab">失点</div></div>
+      <div><div class="num" id="stPct">-</div><div class="lab">セーブ率</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>コース別ヒートマップ（ゴーリー視点）</h2>
+    <div class="toggle-row">
+      <button id="heatPctBtn" class="sel" onclick="setHeatMode('pct')">セーブ率</button>
+      <button id="heatGoalBtn" onclick="setHeatMode('goals')">失点数</button>
+    </div>
+    <div class="heat" id="heatmap"></div>
+  </div>
+
+  <div class="card">
+    <h2>シュート位置マップ</h2>
+    <div class="diagram" id="posMap"></div>
+    <div class="hint">緑＝セーブ / 赤＝失点</div>
+  </div>
+
+  <div class="card">
+    <h2>状況別セーブ率</h2>
+    <div id="situationTable"></div>
+  </div>
+
+  <div class="card">
+    <h2>位置別セーブ率</h2>
+    <div id="zoneTable"></div>
+  </div>
+
+  <div class="card">
+    <h2>試合ごとの推移</h2>
+    <div id="trendTable"></div>
+  </div>
+
+  <div class="card">
+    <h2>弱点メモ</h2>
+    <div class="weak" id="weakMemo">記録がたまると、ここに弱点の傾向が出ます。</div>
+  </div>
+</section>
+
+<!-- ============ 履歴 ============ -->
+<section id="sec-history">
+  <div id="historyList"></div>
+</section>
+</main>
+
+<footer>記録はこのブラウザ内に保存されます（localStorage）。</footer>
+
+<script src="script.js"></script>
+</body>
+</html>
